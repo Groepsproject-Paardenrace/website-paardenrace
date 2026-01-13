@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin - Race Control</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Specifieke stijl voor admin tabel */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: #333; }
+        th, td { border: 1px solid #555; padding: 10px; text-align: left; }
+        th { background: #007bff; color: white; }
+        tr:nth-child(even) { background: #2a2a2a; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .winners { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+        .btn-win { background: #28a745; }
+        .btn-reset { background: #dc3545; }
+        .btn-start { background: #ffc107; color: black; }
+    </style>
+</head>
+<body>
+    <div style="max-width: 800px; margin: 0 auto;">
+        <h1>🏇 Race Control Center</h1>
+        
+        <h3>1. Race Besturing</h3>
+        <div class="controls">
+            <button class="btn-start" onclick="actie('start_race')">🏁 START RACE (Blokkeer inzetten)</button>
+            <button class="btn-reset" onclick="actie('reset')">🔄 Nieuwe Ronde / Reset</button>
+        </div>
+
+        <h3>2. Kies Winnaar (Na de race)</h3>
+        <div class="winners">
+            <button class="btn-win" onclick="winnaar(1)">Win: Bliksem</button>
+            <button class="btn-win" onclick="winnaar(2)">Win: Spirit</button>
+            <button class="btn-win" onclick="winnaar(3)">Win: Donder</button>
+            <button class="btn-win" onclick="winnaar(4)">Win: Schaduw</button>
+        </div>
+
+        <h3>3. Live Spelers & Inzetten</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Speler</th>
+                    <th>Inzet</th>
+                    <th>Gekozen Paard</th>
+                    <th>Huidig Saldo</th>
+                </tr>
+            </thead>
+            <tbody id="speler-tabel">
+                </tbody>
+        </table>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+
+        function actie(type) {
+            socket.emit('admin_actie', { type: type });
+        }
+
+        function winnaar(id) {
+            if(confirm("Weet je zeker dat paard " + id + " heeft gewonnen?")) {
+                socket.emit('admin_actie', { type: 'eindig_race', winnaarId: id });
+            }
+        }
+
+        socket.on('speler_lijst_update', (spelers) => {
+            const tbody = document.getElementById('speler-tabel');
+            tbody.innerHTML = '';
+            
+            // Sorteer spelers op saldo (hoogste bovenaan)
+            spelers.sort((a, b) => b.saldo - a.saldo);
+
+            spelers.forEach(speler => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${speler.naam}</td>
+                    <td style="color: yellow;">${speler.inzet > 0 ? speler.inzet : '-'}</td>
+                    <td>${speler.gekozenPaardNaam}</td>
+                    <td><strong>${speler.saldo}</strong></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        });
+    </script>
+</body>
+</html>

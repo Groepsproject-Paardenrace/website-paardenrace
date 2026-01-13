@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paardenrace Betting</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+    <div id="login-screen">
+        <h1>Welkom bij de Race!</h1>
+        <p>Voer je naam in om mee te spelen</p>
+        <input type="text" id="username" placeholder="Je naam..." autocomplete="off">
+        <button onclick="login()">Starten</button>
+    </div>
+
+    <div id="game-screen" style="display:none;">
+        <div class="header">
+            <span id="display-name">Speler</span>
+            <span class="saldo-box">Punten: <span id="points">100</span></span>
+        </div>
+
+        <div id="status-message">Wachten op volgende race...</div>
+
+        <div id="betting-area">
+            <h3>Kies je paard:</h3>
+            <div id="horses-list"></div>
+            
+            <div class="input-group">
+                <input type="number" id="bet-amount" placeholder="Bedrag">
+                <button onclick="plaatsBet()" id="bet-btn">Zet in!</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let myData = {};
+
+        function login() {
+            const name = document.getElementById('username').value;
+            if(name) socket.emit('login', name);
+        }
+
+        socket.on('login_succes', (data) => {
+            myData = data;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+            document.getElementById('display-name').innerText = data.naam;
+            updateUI(data);
+        });
+
+        socket.on('update_paarden', (paarden) => {
+            const container = document.getElementById('horses-list');
+            container.innerHTML = '';
+            paarden.forEach(p => {
+                let div = document.createElement('div');
+                div.className = 'horse-card';
+                div.innerHTML = `
+                    <div class="horse-info">
+                        <strong>${p.naam}</strong>
+                        <span class="odds">x ${p.quote}</span>
+                    </div>
+                    <input type="radio" name="horse" value="${p.id}">
+                `;
+                container.appendChild(div);
+            });
+        });
+
+        socket.on('update_saldo', (data) => {
+            myData = data;
+            updateUI(data);
+        });
+
+        socket.on('force_refresh_saldo', () => {
+             // Als admin reset, haal UI van slot
+             document.getElementById('status-message').innerText = "Nieuwe ronde! Zet in.";
+             document.getElementById('bet-btn').disabled = false;
+             // Uncheck radio buttons
+             const radios = document.querySelectorAll('input[name="horse"]');
+             radios.forEach(r => r.checked = false);
+        });
+
+        socket.on('race_status', (status) => {
+            const msg = document.getElementById('status-message');
+            const betBtn = document.getElementById('bet-btn');
+            
+            if(status === 'bezig') {
+                msg.innerText = "⚠️ RACE IS BEZIG! ⚠️";
+                msg.className = "blinking";
+                betBtn.disabled = true;
+            } else if (status === 'wachten') {
+                msg.innerText = "Plaats je inzet...";
+                msg.className = "";
+                betBtn.disabled = false;
+            }
+        });
+
+        socket.on('race_resultaat', (data) => {
+            myData.saldo = data.nieuwSaldo;
+            updateUI(myData);
+            let message = "";
+            if(data.winnaar.id === myData.gekozenPaard) {
+                message = `🎉 GEWONNEN! ${data.winnaar.naam} won.\nJe hebt nu ${data.nieuwSaldo} punten!`;
+            } else {
+                message = `Helaas... ${data.winnaar.naam} won.\nVolgende keer beter!`;
+            }
+            alert(message);
+        });
+
+        function plaatsBet() {
+            const amount = parseInt(document.getElementById('bet-amount').value);
+            const selectedHorse = document.querySelector('input[name="horse"]:checked');
+
+            if(amount && selectedHorse) {
+                socket.emit('plaats_weddenschap', {
+                    bedrag: amount,
+                    paardId: parseInt(selectedHorse.value)
+                });
+            } else {
+                alert("Kies een paard en vul een geldig bedrag in!");
+            }
+        }
+
+        function updateUI(data) {
+            document.getElementById('points').innerText = data.saldo;
+        }
+    </script>
+</body>
+</html>
